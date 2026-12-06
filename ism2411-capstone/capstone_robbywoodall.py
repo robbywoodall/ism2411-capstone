@@ -10,6 +10,10 @@ print(df.head())
 df.info()
 print(df.isnull().sum())
 print(df.describe())
+print(df["Product Category"].value_counts())
+print(df["Product Category"].nunique())
+print(df["Region"].value_counts())
+print(df["Customer Segment"].value_counts())
 
 # ── 2. CLEAN ──────────────────────────────────────────────────
 
@@ -31,8 +35,11 @@ print(df.columns)
 # Reason: cannot attribute revenue without an order date
 df = df.dropna(subset=["order_date"])
 # Parse order_date — coerce bad dates to NaT
-df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce")
-print(df["order_date"].isnull().sum())
+df["order_date"] = pd.to_datetime(df["order_date"], format="mixed", errors="coerce")
+print("Invalid dates after conversion:", df["order_date"].isnull().sum())
+# Remove remaining invalid dates because they cannot be attributed to a specific time
+df=df.dropna(subset=["order_date"])
+print("Missing dates after cleaning:", df["order_date"].isnull().sum())
 
 # Fix unit_price: strip "$" and ",", convert to float
 df["unit_price"] = df["unit_price"].str.replace("$", "", regex=False)
@@ -40,6 +47,8 @@ df["unit_price"] = df["unit_price"].str.replace(",", "", regex=False).astype(flo
 print("Unit price type:", df["unit_price"].dtype)
 print(df["unit_price"].head())
 
+# Preserve returns for separate analysis due to question 2.
+returns_df = df[df["unit_price"] < 0].copy()
 # Exclude returns (negative unit_price)
 # Reason: question focuses on forward sales; returns analyzed separately
 print("Negative prices before cleaning:", (df["unit_price"] < 0).sum())
@@ -48,6 +57,7 @@ print("Negative prices after cleaning:", (df["unit_price"] < 0).sum())
 
 # Remove impossible values that describe() reveals
 # Reason: a quantity of 9999 is a placeholder someone typed, not a real order
+# Retaining quantities of zero because they may be a canceled order.
 df = df[df["quantity_sold"] != 9999]
 print("Maximum quantity sold:", df["quantity_sold"].max())
 
@@ -70,13 +80,94 @@ df["region"] = df["region"].fillna("Unknown")
 print("Missing regions:", df["region"].isnull().sum())
 print(df["region"].value_counts())
 
-# Remove duplicates
+# Remove duplicates to prevent double counting of sales and revenue
 print("Duplicates before cleaning:", df.duplicated().sum())
 df = df.drop_duplicates()
 print("Duplicates after cleaning:", df.duplicated().sum())
 print("Clean shape:", df.shape)
 
+print("\n--- RETURNS DATA ---")
+print("Returns shape:", returns_df.shape)
+print(returns_df.isnull().sum())
+print(returns_df.describe())
+print(returns_df["product_category"].value_counts())
+print("Duplicate returns:", returns_df.duplicated().sum())
+# Fill missing return quantities with the median
+# Reason: median represents a typical return quantity
+returns_df["quantity_sold"] = returns_df["quantity_sold"].fillna(
+    returns_df["quantity_sold"].median())
+print("Missing return quantities:", returns_df["quantity_sold"].isnull().sum())
+
+# Fix category typos for consistent grouping
+returns_df["product_category"] = returns_df["product_category"].str.strip().str.title()
+returns_df["product_category"] = returns_df["product_category"].replace(
+    {"Electronix": "Electronics", "Furnitu Re": "Furniture"})
+print(returns_df["product_category"].value_counts())
+
+# Fill missing regions with Unknown to retain return records
+returns_df["region"] = returns_df["region"].fillna("Unknown")
+print("Missing return regions:", returns_df["region"].isnull().sum())
+
+# Remove any potential duplicates after standardizing data
+returns_df = returns_df.drop_duplicates()
+print("Duplicate returns after cleaning:", returns_df.duplicated().sum())
+
+# Verify cleaned returns
+print("Clean returns shape:", returns_df.shape)
+print(returns_df.isnull().sum())
 # ── 3. DERIVED COLUMNS ────────────────────────────────────────
 df["revenue"] = df["unit_price"] * df["quantity_sold"]
 df["month"] = df["order_date"].dt.month
 df["quarter"] = df["order_date"].dt.quarter
+# Calculate the dollar value of returned merchandise
+# Use absolute value to represent returns as positive dollar amounts
+returns_df["return_value"] = returns_df["unit_price"].abs() * returns_df["quantity_sold"]
+
+print("\nReturn values:")
+print(returns_df["return_value"].head())
+# ── 4. DESCRIPTIVE SUMMARY ───────────────────────────────────
+print("\nDescriptive stats (clean):")
+print(df.describe())
+print("\nRevenue by region:")
+print(df.groupby("region")["revenue"].sum().sort_values(ascending=False))
+
+# ── 5. BUSINESS QUESTION 1 ────────────────────────────────────
+# Which category drives the most revenue, and is it the same in every region?
+# Calculate total revenue by product category
+category_revenue = df.groupby("product_category")["revenue"].sum().sort_values(ascending=False)
+
+print("\nRevenue by product category:")
+print(category_revenue)
+
+# Calculate each category's percentage of total revenue
+category_percentage = category_revenue / category_revenue.sum() * 100
+
+print("\nPercentage of total revenue by category:")
+print(category_percentage.round(2))
+
+# Exclude unknown regions from geographic comparisons
+known_regions = df[df["region"] != "Unknown"]
+
+# Calculate revenue by region and product category
+regional_category_revenue = known_regions.groupby(
+    ["region", "product_category"]
+)["revenue"].sum()
+
+print("\nRevenue by region and product category:")
+print(regional_category_revenue)
+
+# Identify the highest revenue category in each region
+top_category_by_region = regional_category_revenue.groupby("region").idxmax()
+
+print("\nTop revenue category by region:")
+print(top_category_by_region)
+# [Your chart code here — with title, axis labels, savefig, show]
+# [Write a one-sentence finding in a comment]
+
+# ── 6. BUSINESS QUESTION 2 ────────────────────────────────────
+# Which categories get returned most, and what do returns cost?
+# [Analysis + chart]
+
+# ── 7. BUSINESS QUESTION 3 ────────────────────────────────────
+# Do corporate customers place bigger orders than Consumers?
+# [Analysis + chart]
