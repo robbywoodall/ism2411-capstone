@@ -161,7 +161,25 @@ top_category_by_region = regional_category_revenue.groupby("region").idxmax()
 
 print("\nTop revenue category by region:")
 print(top_category_by_region)
-# [Your chart code here — with title, axis labels, savefig, show]
+plt.figure(figsize=(12, 6))
+
+sns.barplot(
+    data=regional_category_revenue.reset_index(),
+    x="product_category",
+    y="revenue",
+    hue="region",
+    order=category_revenue.index,
+    errorbar=None
+)
+
+plt.title("Electronics Leads Revenue in Every Region")
+plt.xlabel("Product Category")
+plt.ylabel("Total Revenue ($)")
+plt.xticks(rotation=45, ha="right")
+plt.legend(title="Region")
+plt.tight_layout()
+plt.savefig("charts/category_revenue.png", dpi=300)
+plt.show()
 # [Write a one-sentence finding in a comment]
 
 # ── 6. BUSINESS QUESTION 2 ────────────────────────────────────
