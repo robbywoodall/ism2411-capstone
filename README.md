@@ -1,6 +1,6 @@
 # Retail Sales Analysis - ISM2411 Capstone
 
-[![Capstone video](https://img.youtube.com/vi/VIDEO_ID/0.jpg)](https://www.youtube.com/watch?v=VIDEO_ID)
+[![Capstone video](https://img.youtube.com/vi/https://youtu.be/cZ2Q4SIbE1E?si=2ubyRBLxdcSHXCt7/0.jpg)](https://www.youtube.com/watch?v=https://youtu.be/cZ2Q4SIbE1E?si=2ubyRBLxdcSHXCt7)
 
 ## How to run it
 Required packages: pandas (2.0 or newer), matplotlib, and seaborn.
