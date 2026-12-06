@@ -26,26 +26,35 @@ print(df.describe())
 
 # Standardize column names
 df.columns = df.columns.str.lower().str.replace(" ", "_")
+print(df.columns)
 # Drop rows missing essential identifiers
 # Reason: cannot attribute revenue without an order date
 df = df.dropna(subset=["order_date"])
 # Parse order_date — coerce bad dates to NaT
 df["order_date"] = pd.to_datetime(df["order_date"], errors="coerce")
+print(df["order_date"].isnull().sum())
 
 # Fix unit_price: strip "$" and ",", convert to float
 df["unit_price"] = df["unit_price"].str.replace("$", "", regex=False)
 df["unit_price"] = df["unit_price"].str.replace(",", "", regex=False).astype(float)
+print("Unit price type:", df["unit_price"].dtype)
+print(df["unit_price"].head())
 
 # Exclude returns (negative unit_price)
 # Reason: question focuses on forward sales; returns analyzed separately
+print("Negative prices before cleaning:", (df["unit_price"] < 0).sum())
 df = df[df["unit_price"] >= 0]
+print("Negative prices after cleaning:", (df["unit_price"] < 0).sum())
 
 # Remove impossible values that describe() reveals
 # Reason: a quantity of 9999 is a placeholder someone typed, not a real order
 df = df[df["quantity_sold"] != 9999]
+print("Maximum quantity sold:", df["quantity_sold"].max())
 
 # Fill missing quantity_sold with median (low %, aggregate impact minimal)
 df["quantity_sold"] = df["quantity_sold"].fillna(df["quantity_sold"].median())
+print("Median quantity:", df["quantity_sold"].median())
+print("Missing quantities:", df["quantity_sold"].isnull().sum())
 
 # Fix category typos: case and spaces first, then the misspellings
 # that value_counts() shows
@@ -53,9 +62,18 @@ df["product_category"] = df["product_category"].str.strip().str.title()
 df["product_category"] = df["product_category"].replace(
     {"Electronix": "Electronics", "Furnitu Re": "Furniture"}
 )
+print(df["product_category"].value_counts())
+
+# Fill missing regions with "Unknown" so that valid sales are retained
+# without assigning them to the wrong region.
+df["region"] = df["region"].fillna("Unknown")
+print("Missing regions:", df["region"].isnull().sum())
+print(df["region"].value_counts())
 
 # Remove duplicates
+print("Duplicates before cleaning:", df.duplicated().sum())
 df = df.drop_duplicates()
+print("Duplicates after cleaning:", df.duplicated().sum())
 print("Clean shape:", df.shape)
 
 # ── 3. DERIVED COLUMNS ────────────────────────────────────────
